@@ -31,5 +31,5 @@ jobs:
           ros-distro: jazzy-cli
           latest: false
           gha-job-name: build-and-deploy
-          dockerhub-token: ${ secrets.DOCKERHUB_TOKEN }
-          github-token: ${ secrets.GITHUB_TOKEN }
+          dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
