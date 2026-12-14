@@ -101,12 +101,25 @@
 
 ### 4.2 apt 包清单
 
-按「服务器端真的会跑的进程」取包。清单在 4 个目录里逐字相同，只有 `${ROS_DISTRO}` 不同。
+按「服务器端真的会跑的进程」取包。清单在 3 个目录里逐字相同，只有 `${ROS_DISTRO}` 不同。
 
-- **SSH / 运行时**：`openssh-server` `tini` `sudo` `locales` `ca-certificates` `curl` `wget` `gnupg2` `lsb-release` `bash-completion` `tzdata` `vim` `nano` `git`
-- **编译链**：`build-essential` `cmake` `ccache` `python3-pip` `python3-argcomplete` `python3-colcon-common-extensions` `python3-rosdep` `python3-vcstool`
-- **DDS 运维**：无需额外包——`ros-<d>-ros-base` 自带 Fast DDS CLI（`fastdds`、`fast-discovery-server`、`ros-discovery`），
+- **SSH / 运行时**：`openssh-server` `tini` `sudo` `locales` `bash-completion` `tzdata` `curl` `wget` `git` `vim` `nano` `less` `procps`
+  （执行期对齐实现：`ca-certificates` 由 ubuntu 基底自带，`gnupg2`/`lsb-release` 是旧 `curl ros.key` 路线的遗留 ——
+  本方案用 `ros-apt-source` 且用 `. /etc/os-release` 取代号，两者都不需要，故未装。`less`/`procps` 是为了学生在容器里
+  能 `ps`/翻页看日志才加的，非必需。）
+- **编译链**：`build-essential` `cmake` `ccache` `python3-pip` `python3-setuptools` `python3-argcomplete` `python3-colcon-common-extensions` `python3-rosdep` `python3-vcstool`
+- **DDS 运维**：无需额外包——`ros-<d>-ros-base` 自带 Fast DDS CLI（`fastdds`、`fast-discovery-server`、`ros-discovery` 三个都在），
   Discovery Server 直接可用（不自动启动）。注：`ros-<d>-fastdds` 这个包名不存在（humble 上对应 `ros-<d>-fastrtps`），实测确认后不引入。
+  **起服务的命令行按 distro 不同，实测（`-r` 是错的，两边都是 `-p`）**：
+  - humble（Fast DDS 2.x）：`fast-discovery-server -i 0 -l 0.0.0.0 -p 11811`（实测 `### Server is running ###`）
+  - jazzy/lyrical（Fast DDS 3.x）：`ros-discovery -l 0.0.0.0 -p 11811`（实测 `#### Server started ####`；`ros-discovery listen ...` 会报 Unknown arguments）
+  **客户端可见性也按代不同（这是会吃掉一节课的坑，全部实测）**：
+  - jazzy/lyrical：客户端除 `ROS_DISCOVERY_SERVER=<ip>:11811` 外**必须**再加 `ROS_SUPER_CLIENT=true`，
+    否则 `ros2 topic list` 只能看到自己的 `/parameter_events` `/rosout`，看不到别人的 `/chatter`（RViz 的话题列表同理是空的）。
+  - humble：普通 client 同样看不到远端话题；`ROS_DISCOVERY_SERVER="SUPER_CLIENT@<ip>:11811"` 与 `ROS_SUPER_CLIENT=true`
+    在 humble 的 Fast DDS 2.x 上实测**都无效**（不是报错，是静默看不见）。剩下的路子是 XML profile 里把 participant 角色设成
+    `SUPER_CLIENT`（**未验证**）。所以 humble 班不要用 Discovery Server，改用下面的静态单播：
+    `ROS_AUTOMATIC_DISCOVERY_RANGE=OFF` + `ROS_STATIC_PEERS=<对端IP>`，实测 `ros2 topic list` 能列出 `/chatter` 且 `ros2 topic echo` 收到数据。
 - **Nav2 服务器**（显式清单，逐个存在性已在 jazzy/lyrical/humble 上核对）：
   `nav2-common` `nav2-core` `nav2-msgs` `nav2-util` `nav2-costmap-2d` `nav2-map-server` `nav2-amcl`
   `nav2-planner` `nav2-navfn-planner` `nav2-controller` `nav2-dwb-controller` `nav2-mppi-controller`

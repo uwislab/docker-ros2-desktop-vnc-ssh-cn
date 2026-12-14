@@ -75,20 +75,25 @@ The `-cli` images run ROS 2 nodes only: no desktop environment, no VNC, no brows
 
 ```sh
 docker run -d --name s01 \
-  -p 127.0.0.1:6022:22 \
+  -p 127.0.0.1:6001:22 \
   --memory=2g --cpus=2 \
+  -e PASSWORD=<this-student-password> \
   -v ros2-home-s01:/home/ubuntu \
   tiryoh/ros2-desktop-vnc:humble-cli
 
-ssh -p 6022 ubuntu@127.0.0.1
+ssh -p 6001 ubuntu@127.0.0.1
 ```
 
-The password is `ubuntu`, and it is only the default for a container published on loopback; set your own password after the first login. For a class, give each student their own port (`6022`…`6041`) and their own volume, and publish on `127.0.0.1` as above instead of exposing port 22 on all interfaces.
+`PASSWORD` is the source of truth and is re-applied on every start, so pass it in the `docker run` command instead of running `passwd` inside the container: a password changed in the container is overwritten again by `docker restart`. Without `PASSWORD` the password stays `ubuntu` and the entrypoint logs a warning about it. For a class, give every student their own host port and their own volume — the teaching note below numbers them `6001`…`6020` — and publish on `127.0.0.1` as above instead of exposing port 22 on all interfaces.
 
 - `-v <volume>:/home/ubuntu` is what keeps the work of a student alive across container replacements. If you pass `USER=alice`, mount the volume at `/home/alice` instead; the entrypoint creates that user and its home directory.
 - `USER=root` is refused on purpose: the container exits immediately because root SSH login is disabled.
 - `:latest` belongs to the desktop images only. A command-line image must always be pulled with an explicit `<distro>-cli` tag.
 - There is no port `80` and no seccomp workaround to add; SSH is the only exposed service.
+- To let RViz2 on a student laptop see the topics of a container on another machine, see §4.1 of [开展教学的方法.md](./开展教学的方法.md):
+  three discovery setups are compared there and all of them were measured, including the one Humble needs
+  (`ROS_AUTOMATIC_DISCOVERY_RANGE=OFF` plus `ROS_STATIC_PEERS`) and the `ROS_SUPER_CLIENT=true` that
+  Fast DDS 3.x requires when you use a Discovery Server.
 
 ### Sizing `--memory`
 

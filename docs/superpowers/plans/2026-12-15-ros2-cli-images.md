@@ -117,7 +117,7 @@ Expected: 输出形如 `jammy-20261114.1` 的**完整 tag 名**（可能带 `.N`
   1. `apt-get update && apt-get upgrade -y` + 收尾（同桌面版）
   2. 运行时与工具（spec §4.2 第一、二组，含 `openssh-server tini locales sudo vim nano git ccache cmake build-essential python3-*`）
   3. ros-apt-source（`ARG ROS_APT_SOURCE_VERSION=1.3.0`，写法照 `lyrical/Dockerfile:126-131`）
-  4. `apt-get install -y --no-install-recommends ros-${ROS_DISTRO}-ros-base` + Nav2 服务器清单 + `ros-${ROS_DISTRO}-slam-toolbox` + MoveIt 6 包 + `ros-${ROS_DISTRO}-fastdds` + `xacro joint-state-publisher twist-stamp`（**逐个显式包名**；黑名单注释写明"不装 `nav2-bringup`/`navigation2`/`moveit2` 元包/`ros-gz*`/`rviz2`"，理由指向 spec §5.1–5.2）
+  4. `apt-get install -y --no-install-recommends ros-${ROS_DISTRO}-ros-base` + Nav2 服务器清单 + `ros-${ROS_DISTRO}-slam-toolbox` + MoveIt 6 包 + `xacro joint-state-publisher twist-stamper`（执行期更正：`ros-<d>-fastdds` 包名不存在、`twist-stamp` 也应为 `twist-stamper`，见 spec §4.2）（**逐个显式包名**；黑名单注释写明"不装 `nav2-bringup`/`navigation2`/`moveit2` 元包/`ros-gz*`/`rviz2`"，理由指向 spec §5.1–5.2）
   5. `rosdep init && rosdep update`（与桌面版一致；缓存落在 `/root/.ros/rosdep`，由 entrypoint 在首次启动时复制进卷，见 Step 4）
   6. `locale-gen zh_CN.UTF-8 && update-locale LANG=C.UTF-8`
   7. 收尾裁剪 `rm -rf /usr/share/doc/* /usr/share/man`（注释写明禁止删 `*.a`）
