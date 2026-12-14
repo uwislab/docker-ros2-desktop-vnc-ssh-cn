@@ -61,8 +61,11 @@
 
 `rolling` 不在实测范围内（本期撤下，见 §9.4）。
 
-成品镜像总大小（`docker image ls`，linux/amd64）：`humble-cli` **3.66 GB**、`lyrical-cli` **6.1 GB**；
-`jazzy-cli` 本地未记录（磁盘余量不足时先删了镜像），由 CI 构建产物补齐。
+成品镜像总大小（CI 的 `docker image ls`，linux/amd64）：`humble-cli` **2.61 GB**、`jazzy-cli` **3.09 GB**、
+`lyrical-cli` **4.38 GB**（PR #3 的 test 工作流日志）。这三个数与本节 `du`（`/usr` + `/opt`）的独立实测
+（2517 / 2981 / 4207 MB）吻合，因此采用 CI 口径。
+同一批镜像在本机（docker classic overlay2 存储）报的是 3.66 GB / 6.1 GB，偏大且无本地 jazzy 记录；
+两处不一致的成因没有查，但取与 `du` 相互印证的那一组。
 
 ### 3.2 运行时
 
