@@ -2,7 +2,10 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 在本仓库新增 4 个命令行版 ROS 2 教学镜像目录（`humble-cli` `jazzy-cli` `rolling-cli` `lyrical-cli`），并接入 test/deploy 工作流、docker-bake、dependabot 与 README。
+**Goal:** 在本仓库新增 3 个命令行版 ROS 2 教学镜像目录（`humble-cli` `jazzy-cli` `lyrical-cli`），并接入 test/deploy 工作流、docker-bake、dependabot 与 README。
+
+> **执行期变更（2026-12-15，Task 3）**：`rolling-cli` 撤下——实测 Rolling 不发 `nav2-*`/`slam-toolbox`/`moveit-core` 等 apt 二进制
+> （见 spec §9.4）。下文凡列 4 个 distro 处一律按 3 个执行。
 
 **Architecture:** 每个 distro 一个目录，`ros-<d>-ros-base` 起点 + `openssh-server` + 编译链 + Nav2/SLAM/MoveIt 的服务器端包，无任何图形栈；容器只用 `tini → sshd -D` 一条前台进程。目录名与镜像 tag 同为 `<distro>-cli`，从而 `.github/actions/{test,deploy}` 两个共享 composite action **零改动**复用（它们把 `inputs.ros-distro` 直接当构建 context 目录和 tag）。
 
@@ -12,7 +15,7 @@
 
 ## Global Constraints
 
-- 只做 4 个仍在维护的发行版：`humble` `jazzy` `rolling` `lyrical`。**不碰** EOL 目录 `dashing*` `eloquent` `foxy` `galactic*` `iron` `kilted`。
+- 只做 3 个发行版：`humble` `jazzy` `lyrical`（`rolling` 撤下，理由见 spec §9.4）。**不碰** EOL 目录 `dashing*` `eloquent` `foxy` `galactic*` `iron` `kilted`。
 - commit / PR 标题用 Conventional Commits **且不带 scope**，描述首字母大写、英文（AGENTS.md 覆盖 conventional-commit 技能的中文要求）。例：`feat: Add command-line ROS 2 teaching images`。
 - Ubuntu 基础镜像必须用带日期的快照 tag `ubuntu:<codename>-<YYYYMMDD>`，禁止 `ubuntu:jammy` 这类浮动 tag。
 - ROS 安装统一用 `ARG ROS_APT_SOURCE_VERSION=1.3.0` + `ros2-apt-source` deb（照抄 `lyrical/Dockerfile:122-131` 的写法），不用旧的 `curl ros.key` 写法。
@@ -187,12 +190,12 @@ git commit -m "feat: Add humble command-line ROS 2 teaching image"
 
 ---
 
-### Task 3: 派生 `jazzy-cli` `rolling-cli` `lyrical-cli`
+### Task 3: 派生 `jazzy-cli` `lyrical-cli`
 
 先用「包名解析 + 无 GUI 闭包」守卫脚本作为该任务的失败测试，再落文件。
 
 **Files:**
-- Create: `jazzy-cli/{Dockerfile,entrypoint.sh}`、`rolling-cli/{Dockerfile,entrypoint.sh}`、`lyrical-cli/{Dockerfile,entrypoint.sh}`
+- Create: `jazzy-cli/{Dockerfile,entrypoint.sh}`、`lyrical-cli/{Dockerfile,entrypoint.sh}`
 - Test（不入库）：`/tmp/opencode/guard_names.sh <codename> <distro>`
 
 **Interfaces:**
@@ -208,7 +211,7 @@ git commit -m "feat: Add humble command-line ROS 2 teaching image"
 
 ```bash
 grep -A40 '# ---- ROS 功能包' humble-cli/Dockerfile > /tmp/opencode/pkglist.txt   # 或直接把清单维护成数组
-for d in "noble jazzy" "noble rolling" "resolute lyrical"; do /tmp/opencode/guard_names.sh $d; done
+for d in "noble-<Step2 tag> jazzy" "resolute-<Step2 tag> lyrical"; do /tmp/opencode/guard_names.sh $d; done
 ```
 Expected: 首轮允许 FAIL（某些包名在 noble/resolute 上不同）；逐个用 `apt-cache policy ros-<d>-<name>` 修正清单后重跑至 PASS，并把差异同步回 **4 个** Dockerfile（保持清单一致优先，实在不行才按 distro 条件化，并在 spec §11 记录）。
 
@@ -221,17 +224,17 @@ Expected: 两个形如 `noble-20261205`、`resolute-20261129` 的值（jammy 用
 
 - [ ] **Step 3: 生成 3 个目录**
 
-以 `humble-cli/` 为母本复制，逐目录只改：`FROM` 行（jazzy/rolling→`noble-<日期>`，lyrical→`resolute-<日期>`）、`ENV ROS_DISTRO`、注释中的 distro 名、Step 1 得到的 distro 专有包名差异。`entrypoint.sh` 三份**逐字节相同**（distro 无关，运行时读 `$ROS_DISTRO`）。
+以 `humble-cli/` 为母本复制，逐目录只改：`FROM` 行（jazzy→`noble-<tag>`，lyrical→`resolute-<tag>`）、`ENV ROS_DISTRO`、Step 1 得到的 distro 专有包名差异。`entrypoint.sh` 各份**逐字节相同**（distro 无关，运行时读 `$ROS_DISTRO`）。
 
 - [ ] **Step 4: 三份 diff 检查（防漂移）**
 
 ```bash
-for d in jazzy rolling lyrical; do diff humble-cli/entrypoint.sh $d/entrypoint.sh || echo "DIFF $d"; done
+for d in jazzy lyrical; do diff humble-cli/entrypoint.sh $d/entrypoint.sh || echo "DIFF $d"; done
 diff <(grep -vE '^FROM|ROS_DISTRO|^# ' humble-cli/Dockerfile) <(grep -vE '^FROM|ROS_DISTRO|^# ' jazzy-cli/Dockerfile)
 ```
 Expected: `entrypoint.sh` 无 DIFF；Dockerfile diff 只应出现 Step 1 记录的包名差异行。
 
-- [ ] **Step 5: jazzy 本地构建 + 冒烟（rolling/lyrical 交给 CI）**
+- [ ] **Step 5: jazzy 本地构建 + 冒烟（lyrical 视磁盘余量，否则交给 CI）**
 
 ```bash
 docker buildx build --platform=linux/amd64 -t tiryoh/ros2-desktop-vnc:jazzy-cli ./jazzy-cli
@@ -243,27 +246,27 @@ Expected: jazzy 8 条断言 PASS；lyrical 构建成功（磁盘 <8 GB 空闲时
 - [ ] **Step 6: 提交**
 
 ```bash
-git add jazzy-cli rolling-cli lyrical-cli
-git commit -m "feat: Add jazzy rolling lyrical command-line images"
+git add jazzy-cli lyrical-cli docs
+git commit -m "feat: Add jazzy and lyrical command-line ROS 2 images"
 ```
 
 ---
 
-### Task 4: 8 个 GitHub Actions 工作流
+### Task 4: 6 个 GitHub Actions 工作流
 
 **Files:**
-- Create: `.github/workflows/test-{humble,jazzy,rolling,lyrical}-cli.yml`
-- Create: `.github/workflows/deploy-{humble,jazzy,rolling,lyrical}-cli.yml`
+- Create: `.github/workflows/test-{humble,jazzy,lyrical}-cli.yml`
+- Create: `.github/workflows/deploy-{humble,jazzy,lyrical}-cli.yml`
 
 **Interfaces:**
 - Consumes: `.github/actions/test/action.yml`（输入 `ros-distro`、`arch`）、`.github/actions/deploy/action.yml`（输入 `ros-distro`、`latest`、`gha-job-name`、`dockerhub-token`、`github-token`）—— **不得修改**
 - Produces: `test-<d>-cli.yml` 触发路径 `<d>-cli/**`；`deploy-<d>-cli.yml` 同路径 + 每周 schedule + `workflow_dispatch`
 
-- [ ] **Step 1: 写 4 个 test 工作流**
+- [ ] **Step 1: 写 3 个 test 工作流**
 
 逐字照 `.github/workflows/test-lyrical.yml`，仅改：`name: Build and Test (Humble CLI)`、两处 `paths`（`<d>-cli/**` 与自身文件名）、matrix（`amd64`→`ubuntu-24.04`，`arm64`→`ubuntu-24.04-arm`）、`ros-distro: <d>-cli`。schedule cron 的分钟数按现有惯例错开（如 `15 2 * * 0`、`30 2 * * 0`…）。
 
-- [ ] **Step 2: 写 4 个 deploy 工作流**
+- [ ] **Step 2: 写 3 个 deploy 工作流**
 
 逐字照 `.github/workflows/deploy-lyrical.yml`，仅改：`name: Publish to Registry (Humble CLI)`、`paths`、`ros-distro: <d>-cli`、**`latest: false`**、schedule 分钟错开。`env`（`DOCKER_USERNAME: tiryoh`、`DOCKER_IMAGENAME: ros2-desktop-vnc`、`GIT_CONFIG_*`）保持不变。
 
@@ -286,7 +289,7 @@ for f in sorted(glob.glob(".github/workflows/*-cli.yml")):
     print("ok", f)
 EOF
 ```
-Expected: 8 行 `ok`，无 AssertionError。
+Expected: 6 行 `ok`，无 AssertionError。
 
 - [ ] **Step 4: 提交**
 
@@ -301,7 +304,7 @@ git commit -m "ci: Add test and deploy workflows for command-line images"
 
 **Files:**
 - Modify: `docker-bake.hcl`（新增 4 个 target；**不改** `group "default"`）
-- Modify: `.github/dependabot.yml`（`docker` ecosystem 的 `directories` 增 4 项）
+- Modify: `.github/dependabot.yml`（`docker` ecosystem 的 `directories` 增 3 项）
 
 - [ ] **Step 1: 加 4 个 bake target**
 
@@ -322,12 +325,12 @@ python3 - <<'EOF'
 import yaml
 d=yaml.safe_load(open(".github/dependabot.yml"))
 dirs=[e for e in d["updates"] if e["package-ecosystem"]=="docker"][0]["directories"]
-for x in ["/humble-cli","/jazzy-cli","/rolling-cli","/lyrical-cli"]:
+for x in ["/humble-cli","/jazzy-cli","/lyrical-cli"]:
     assert x in dirs, x
 print("ok", len(dirs))
 EOF
 ```
-Expected: `ok 9`（原 5 + 新 4），无 AssertionError。
+Expected: `ok 8`（原 5 + 新 3），无 AssertionError。
 
 - [ ] **Step 3.5: 确认 `update-ros-apt-source.yml` 自动覆盖新目录（无需改动）**
 
@@ -336,7 +339,7 @@ Expected: `ok 9`（原 5 + 新 4），无 AssertionError。
 ```bash
 grep -Rl '^ARG ROS_APT_SOURCE_VERSION=' */Dockerfile | sort
 ```
-Expected: 恰好 5 行（`humble-cli jazzy-cli lyrical-cli rolling-cli` 的 Dockerfile + 现有 `lyrical/Dockerfile`），且不含任何 EOL 目录。若某新目录漏了该 ARG，回到 Task 2/3 补上而不是改 workflow。
+Expected: 恰好 4 行（`humble-cli jazzy-cli lyrical-cli` 的 Dockerfile + 现有 `lyrical/Dockerfile`），且不含任何 EOL 目录。若某新目录漏了该 ARG，回到 Task 2/3 补上而不是改 workflow。
 
 - [ ] **Step 4: 提交**
 
@@ -354,13 +357,13 @@ git commit -m "chore: Register command-line images in bake and dependabot"
 
 **Interfaces:**
 - Consumes: Task 2/3 的实际 tag 与运行方式；spec §8
-- Produces: 一个「命令行版（command-line）」章节 + CI 徽章表新增 4 行；对 `开展教学的方法.md` 的引用行（该行随 Task 7 的文档 commit 一起存在）
+- Produces: 一个「命令行版（command-line）」章节 + CI 徽章表新增 3 行；对 `开展教学的方法.md` 的引用行（该行随 Task 7 的文档 commit 一起存在）
 
 - [ ] **Step 1: 写章节**
 
-内容按 spec §8：定位一句话、`docker run -d -p 127.0.0.1:6022:22 --memory=2g --cpus=2 -v ros2-home-s01:/home/ubuntu tiryoh/ros2-desktop-vnc:humble-cli` 示例、`ssh -p 6022 ubuntu@127.0.0.1`、与桌面版对照表（镜像大小/空闲内存/有无图形/适用场景，数字取 spec §3）、**没有**哪些东西的清单及原因、`:latest` 只属于桌面版、非默认 `USER` 时数据卷要挂到对应 `/home/<user>`、`--memory` 分档表（spec §6.4）、rolling 不建议用于课程。
+内容按 spec §8：定位一句话、`docker run -d -p 127.0.0.1:6022:22 --memory=2g --cpus=2 -v ros2-home-s01:/home/ubuntu tiryoh/ros2-desktop-vnc:humble-cli` 示例、`ssh -p 6022 ubuntu@127.0.0.1`、与桌面版对照表（镜像大小/空闲内存/有无图形/适用场景，数字取 spec §3）、**没有**哪些东西的清单及原因、`:latest` 只属于桌面版、非默认 `USER` 时数据卷要挂到对应 `/home/<user>`、`--memory` 分档表（spec §6.4）。
 
-- [ ] **Step 2: 徽章表加 4 行**
+- [ ] **Step 2: 徽章表加 3 行**
 
 照现有徽章行格式，指向 `deploy-<d>-cli.yml`。
 
@@ -369,7 +372,7 @@ git commit -m "chore: Register command-line images in bake and dependabot"
 ```bash
 python3 - <<'EOF'
 s=open("README.md").read()
-for d in ["humble","jazzy","rolling","lyrical"]:
+for d in ["humble","jazzy","lyrical"]:
     assert f"{d}-cli" in s and f"deploy-{d}-cli.yml" in s, d
 assert "latest" in s
 print("ok")
@@ -420,9 +423,9 @@ git commit -m "docs: Add the low-overhead ROS 2 teaching deployment note"
 ```bash
 git log --oneline origin/master..HEAD
 git status --short
-for f in humble-cli jazzy-cli rolling-cli lyrical-cli; do test -f $f/Dockerfile && test -f $f/entrypoint.sh && echo "$f ok"; done
+for f in humble-cli jazzy-cli lyrical-cli; do test -f $f/Dockerfile && test -f $f/entrypoint.sh && echo "$f ok"; done
 ```
-Expected: 6 个 commit、工作区干净、4 行 `ok`。
+Expected: 6 个 commit、工作区干净、3 行 `ok`。
 
 - [ ] **Step 2: 推分支并向 fork 的 master 开 PR**
 
@@ -431,17 +434,17 @@ git push -u origin feat/ros2-cli-images
 gh pr create --repo uwislab/docker-ros2-desktop-vnc-ssh-cn --base master --head feat/ros2-cli-images \
   --title "feat: Add command-line ROS 2 teaching images" --body-file /tmp/opencode/pr_body.md
 ```
-PR 正文含：动机（内存/CPU 目标）、实测数据表（spec §3）、黑名单与两条硬依赖陷阱、本地已验证/未验证清单（哪几个 distro 跑了本地构建、哪个只靠 CI）、wiki 页尚未建的提醒、`rolling-cli` 不建议用于课程的说明。**不向 `Tiryoh/docker-ros2-desktop-vnc` 发公开 PR。**
+PR 正文含：动机（内存/CPU 目标）、实测数据表（spec §3）、黑名单与两条硬依赖陷阱、本地已验证/未验证清单（哪几个 distro 跑了本地构建、哪个只靠 CI）、wiki 页尚未建的提醒、`rolling-cli` 本期撤下的实测理由。**不向 `Tiryoh/docker-ros2-desktop-vnc` 发公开 PR。**
 Expected: 输出 PR URL。
 
-- [ ] **Step 3: 建 4 个 wiki 页（必须在合并后首次 deploy 之前）**
+- [ ] **Step 3: 建 3 个 wiki 页（必须在合并后首次 deploy 之前）**
 
 ```bash
 git clone https://x-access-token:$(gh auth token)@github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn.wiki.git /tmp/opencode/wiki
 cd /tmp/opencode/wiki
-for d in humble jazzy rolling lyrical; do printf 'add %s-cli msg after this line\n' "$d" > "$d-cli.md"; done
+for d in humble jazzy lyrical; do printf 'add %s-cli msg after this line\n' "$d" > "$d-cli.md"; done
 ```
-先 `cat` 一个现有 `<d>.md`（如 `lyrical.md`）确认标记行格式与位置，再照格式生成 4 页；`git add -A && git commit -m "Add cli image wiki stub pages" && git push`。
+先 `cat` 一个现有 `<d>.md`（如 `lyrical.md`）确认标记行格式与位置，再照格式生成 3 页；`git add -A && git commit -m "Add cli image wiki stub pages" && git push`。
 Expected: `gh api repos/uwislab/docker-ros2-desktop-vnc-ssh-cn/wiki/humble-cli.md --jq .name` 返回文件名。
 
 - [ ] **Step 4: 汇报**

@@ -29,7 +29,8 @@
 
 **目标**
 
-- 每个仍在维护的 ROS 2 发行版一个命令行镜像：`humble` / `jazzy` / `lyrical` / `rolling`。
+- 每个仍在维护、且 **Nav2/SLAM/MoveIt 有 apt 二进制**的 ROS 2 发行版一个命令行镜像：`humble` / `jazzy` / `lyrical`。
+  `rolling` 本期排除，理由见 §9.4（实测：Rolling 不发 nav2/slam_toolbox/moveit 二进制）。
 - 空闲内存尽可能低；容器不常驻任何图形、渲染、转码进程。
 - 学生在容器内可以完整地完成：写代码、`colcon build`、`ros2 run/launch`、`rosbag2`、跑 Nav2/SLAM/MoveIt 的**服务器端节点**。
 - 与桌面版同等公民地位：`test-*.yml` + `deploy-*.yml` + `docker-bake.hcl` + dependabot + README，一次做齐（AGENTS.md 要求）。
@@ -58,7 +59,10 @@
 | + MoveIt 服务器子集（已含 nav2 时） | **+94** | 未测 | 未测 |
 | 合计 | ≈ 2517 | ≈ 2981 | ≈ 4207 |
 
-`rolling` 未单独实测；它与 `jazzy` 同属 noble 基底（见 §4.1），实测口径按 jazzy 一档估，实现时由 CI 构建产物复核。
+`rolling` 不在实测范围内（本期撤下，见 §9.4）。
+
+成品镜像总大小（`docker image ls`，linux/amd64）：`humble-cli` **3.66 GB**、`lyrical-cli` **6.1 GB**；
+`jazzy-cli` 本地未记录（磁盘余量不足时先删了镜像），由 CI 构建产物补齐。
 
 ### 3.2 运行时
 
@@ -80,9 +84,9 @@
 ### 4.1 基础与安装方式
 
 - `FROM ubuntu:<codename>-<YYYYMMDD>`（AGENTS.md：禁用浮动 tag）。codename 与同 distro 的桌面版一致：
-  humble→`jammy`，jazzy→`noble`，**rolling→`noble`**，lyrical→`resolute`。
-  rolling 用 noble 有事实依据：`deploy-rolling.yml` 在 noble 上每周构建成功（最近一次 2026-12-13，57 min），
-  说明 `ros-rolling-*` 目前确实发在 noble；不要"顺手"把 rolling 改成 resolute。
+  humble→`jammy`，jazzy→`noble`，lyrical→`resolute`（`rolling-cli` 本期不做，见 §9.4）。
+  顺带留下的事实（给以后加 rolling 的人）：`ros-rolling-*` 只发在 **noble**（resolute 上是 0 个包），
+  所以将来加 `rolling-cli` 时基底用 noble，不要"顺手"改 resolute。
 - **快照 tag 取实现时该 codename 的最新可用日期**，不逐字复制桌面版里的旧 pin
   （桌面 `rolling/Dockerfile` 停在 `noble-20251013`，那是 dependabot 尚未跟上的旧值）。后续更新交给 dependabot。
 - ROS 安装统一用 `lyrical/Dockerfile` 已采用的方式：`ARG ROS_APT_SOURCE_VERSION=1.3.0` + `ros2-apt-source_*.deb`
@@ -158,7 +162,7 @@ jazzy 956）。装上它 = 把 Gazebo 塞回服务器 = 直接违背「仿真放
 
 ### 6.1 命名（关键决策）
 
-新目录：`humble-cli/` `jazzy-cli/` `lyrical-cli/` `rolling-cli/`，各含 `Dockerfile` + `entrypoint.sh`。
+新目录：`humble-cli/` `jazzy-cli/` `lyrical-cli/`，各含 `Dockerfile` + `entrypoint.sh`。
 镜像 tag：`<distro>-cli`，例如 `tiryoh/ros2-desktop-vnc:humble-cli`。
 
 这样命名的理由是**零改动复用两个 composite action**：
@@ -171,11 +175,11 @@ tag 里不能带 `/`，所以不能用 `cli/humble` 这种目录布局。
 
 | 文件 | 动作 |
 | --- | --- |
-| `humble-cli/Dockerfile`、`entrypoint.sh` | 新增 ×4 |
-| `.github/workflows/test-<d>-cli.yml` | 新增 ×4：PR 上 `paths: ["<d>-cli/**", ...]`，matrix `amd64`(ubuntu-24.04) + `arm64`(ubuntu-24.04-arm)，调 `./.github/actions/test` 传 `ros-distro: <d>-cli` |
-| `.github/workflows/deploy-<d>-cli.yml` | 新增 ×4：`push: master` + `paths` + 每周 schedule + `workflow_dispatch`，`latest: false`（`latest` 只能留给桌面版） |
+| `humble-cli/Dockerfile`、`entrypoint.sh` | 新增 ×3（humble/jazzy/lyrical） |
+| `.github/workflows/test-<d>-cli.yml` | 新增 ×3：PR 上 `paths: ["<d>-cli/**", ...]`，matrix `amd64`(ubuntu-24.04) + `arm64`(ubuntu-24.04-arm)，调 `./.github/actions/test` 传 `ros-distro: <d>-cli` |
+| `.github/workflows/deploy-<d>-cli.yml` | 新增 ×3：`push: master` + `paths` + 每周 schedule + `workflow_dispatch`，`latest: false`（`latest` 只能留给桌面版） |
 | `docker-bake.hcl` | 新增 4 个 target：`context = "<d>-cli"`、`tags = ["${REGISTRY_PREFIX}:<d>-cli"]`、`platforms = amd64+arm64`；**不加进 `group "default"`**（默认组保持只出桌面版，避免有人 `docker bake` 一次多花 4 倍时间） |
-| `.github/dependabot.yml` | `docker` ecosystem 的 `directories` 增加 `/humble-cli` `/jazzy-cli` `/lyrical-cli` `/rolling-cli` |
+| `.github/dependabot.yml` | `docker` ecosystem 的 `directories` 增加 `/humble-cli` `/jazzy-cli` `/lyrical-cli` |
 | `README.md` | 新增命令行版章节（§8）+ CI 徽章表增加 4 行 deploy 徽章 |
 | `.github/workflows/update-ros-apt-source.yml` | 若该 workflow 按目录清单批量 bump `ROS_APT_SOURCE_VERSION`，把 4 个新目录加进它的扫描/PR 范围 |
 
@@ -240,13 +244,19 @@ tag 里不能带 `/`，所以不能用 `cli/humble` 这种目录布局。
    好处：上游若不想收这份中文教学文档，可以只摘掉这一笔而不影响镜像与流水线。README 的引用行随该 commit 一起存在/消失。
 2. **发布目标与授权**：与桌面版**完全同构**——`docker.io/tiryoh/ros2-desktop-vnc` + `ghcr.io/<owner>/ros2-desktop-vnc`，
    保留每周 schedule，`latest: false`。理由：现有共享 action 零改动可用；fork 的每周 deploy 已在同一路径上成功运行；
-   上游 review 面最小。`rolling-cli` 同样每周发（桌面版 rolling 也是每周发，不特例化）。
+   上游 review 面最小。
    提交方式：在 `origin`（`uwislab` fork）上开分支并开 PR 到 fork 的 `master`；是否改投上游由老师决定，
    不擅自向 `Tiryoh/docker-ros2-desktop-vnc` 发起公开 PR。
-3. **GitHub wiki**：由我用 `gh` 建 `humble-cli.md` `jazzy-cli.md` `lyrical-cli.md` `rolling-cli.md` 四页，
+3. **GitHub wiki**：由我用 `gh` 建 `humble-cli.md` `jazzy-cli.md` `lyrical-cli.md` 三页，
    每页含 `add <distro>-cli msg after this line` 标记行，格式对齐现有 `<distro>.md`。
    必须在合并后、第一次 `deploy-<d>-cli` 运行之前存在，否则 deploy 的最后一步（Update wiki）会失败。
-4. **`rolling` 进集合**，README 标注「不建议用于课程」。
+4. **`rolling` 本期撤下**（推翻本条原判断，执行期实测证据如下）。
+   实测：`ros-rolling-*` 在 resolute 上是 0 个包、在 noble 上有 2150 个，但 `ros-rolling-nav2-*`、
+   `ros-rolling-slam-toolbox`、`ros-rolling-moveit-core`、`ros-rolling-moveit-ros-*`、`amcl` 全都不发
+   （只有 `nav2-minimal-tb3-sim`/`tb4-sim`）。桌面 `rolling/` 每周构建之所以绿，是因为它只装
+   `ros-rolling-desktop`。一个缺 Nav2/SLAM/MoveIt 的 `rolling-cli` 会在课上让学生中途抓瞎，
+   也与"一个 distro 一个全功能镜像"的模型冲突 → 本期做 `humble/jazzy/lyrical` 三个；
+   Nav2 恢复给 Rolling 出二进制后，用一个小 PR 加上（基底 noble）。
 
 ## 10. 我替你做的主张（不是你定的，可推翻）
 
@@ -259,8 +269,8 @@ tag 里不能带 `/`，所以不能用 `cli/humble` 这种目录布局。
 - 学生用户进 `sudo` 组且 `NOPASSWD`（与桌面版 entrypoint 一致；容器即沙箱边界）。
 - 不装 `fonts-noto-cjk` 与 ibus，只做 `zh_CN.UTF-8` locale。
 - `docker-bake.hcl` 的新 target 不加入 `group "default"`。
-- `rolling` 进集合但 README 标注不建议用于课程；`rolling-cli` 基底用 `noble`（有 CI 证据，见 §4.1），
-  且新目录的 Ubuntu 快照取实现时最新可用日期而不是抄桌面版的旧 pin。
+- 新目录的 Ubuntu 快照取实现时最新可用日期而不是抄桌面版的旧 pin。
+- ~~`rolling` 进集合~~ → 执行期撤下，见 §9.4。
 
 ## 11. 实现时自决的细节（不必回头问）
 
