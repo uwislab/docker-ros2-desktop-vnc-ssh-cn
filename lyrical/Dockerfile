@@ -45,7 +45,8 @@ RUN apt-get update -q && \
 # Install Ubuntu Mate desktop
 RUN apt-get update -q && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y \
-        ubuntu-mate-desktop && \
+        ubuntu-mate-desktop \
+        net-tools xclip mc micro nano lrzsz git autojump iputils-ping && \
     apt-get autoclean && \
     apt-get autoremove && \
     rm -rf /var/lib/apt/lists/*
@@ -56,7 +57,8 @@ RUN apt-get update && \
         tigervnc-standalone-server tigervnc-common \
         supervisor wget curl gosu git sudo python3-full python3-pip tini \
         build-essential vim sudo lsb-release locales \
-        bash-completion tzdata terminator dbus-x11 && \
+        bash-completion tzdata terminator dbus-x11 \
+        openssh-server ibus ibus-pinyin && \
     apt-get autoclean && \
     apt-get autoremove && \
     rm -rf /var/lib/apt/lists/*
@@ -100,6 +102,19 @@ RUN wget https://gitlab.com/paulcarroty/vscodium-deb-rpm-repo/raw/master/pub.gpg
     apt-get autoremove && \
     rm -rf /var/lib/apt/lists/*
 
+# 安装VSCodium扩展（带验证步骤）
+RUN mkdir -p /usr/share/codium/extensions && \
+    chmod -R 777 /usr/share/codium/extensions && \
+    codium --install-extension google.geminicodeassist --no-sandbox --user-data-dir /tmp/vscodium-tmp --extensions-dir /usr/share/codium/extensions && \
+    codium --install-extension tencent-cloud.coding-copilot --no-sandbox --user-data-dir /tmp/vscodium-tmp --extensions-dir /usr/share/codium/extensions && \
+    codium --install-extension vivaxy.vscode-conventional-commits --no-sandbox --user-data-dir /tmp/vscodium-tmp --extensions-dir /usr/share/codium/extensions && \
+    codium --install-extension codeium.codeium --no-sandbox --user-data-dir /tmp/vscodium-tmp --extensions-dir /usr/share/codium/extensions && \
+    echo "扩展安装验证：" && ls -la /usr/share/codium/extensions
+
+# 创建用户扩展目录并设置软链接（双重保险）
+RUN mkdir -p /home/ubuntu/.vscode-oss/extensions && \
+    ln -s /usr/share/codium/extensions/* /home/ubuntu/.vscode-oss/extensions/
+
 # Install ROS
 ENV ROS_DISTRO=lyrical
 # desktop or ros-base
@@ -134,9 +149,23 @@ RUN apt-get update -q && \
 # Enable apt-get completion after running `apt-get update` in the container
 RUN rm /etc/apt/apt.conf.d/docker-clean
 
+RUN echo 'root:ubuntu' | chpasswd && \
+    sed -i 's/#PermitRootLogin prohibit-password/PermitRootLogin yes/' /etc/ssh/sshd_config && \
+    sed -i 's/#UsePAM yes/UsePAM no/' /etc/ssh/sshd_config && \
+    ssh-keygen -A && \
+    chmod 600 /etc/ssh/ssh_host_*_key && \
+    mkdir -p /var/run/sshd && chmod 0755 /var/run/sshd
+
 COPY ./entrypoint.sh /
 RUN chmod +x /entrypoint.sh
 ENTRYPOINT [ "/bin/bash", "-c", "/entrypoint.sh" ]
 
 ENV USER=ubuntu
 ENV PASSWD=ubuntu
+
+# Create default .bashrc with essential content
+RUN echo 'if [ -f /etc/bashrc ]; then\n    . /etc/bashrc\nfi\n\nexport PATH=$PATH\n' > /root/.bashrc
+RUN touch /root/.bashrc && \
+    echo "# ~/.bashrc: executed by bash(1) for non-login shells." >> /root/.bashrc && \
+    echo "# see /usr/share/doc/bash/examples/startup-files (in the package bash-doc)" >> /root/.bashrc && \
+    echo "# for examples" >> /root/.bashrc

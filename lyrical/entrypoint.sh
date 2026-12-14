@@ -1,11 +1,27 @@
 #!/bin/bash
 
+# 打印版本号，使用 uname -m 自动获得CPU体系
+echo "ROS2-Desktop-VNC-lyrical-$(uname -m) Container Version: 1.1.3"
+
 # Create User
 USER=${USER:-root}
 HOME=/root
+# Create User with proper skel files
 if [ "$USER" != "root" ]; then
     echo "* enable custom user: $USER"
+    # Remove existing home directory if exists
+    rm -rf "/home/$USER"
+    # Create user with proper skel files
     useradd --create-home --shell /bin/bash --user-group --groups adm,sudo "$USER"
+    # Ensure .bashrc exists with basic content
+    if [ ! -f "/home/$USER/.bashrc" ]; then
+        cp /etc/skel/.bashrc "/home/$USER/.bashrc" || \
+        echo 'if [ -f /etc/bashrc ]; then
+            . /etc/bashrc
+        fi
+        export PATH=$PATH
+        ' > "/home/$USER/.bashrc"
+    fi
     echo "$USER ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
     if [ -z "$PASSWORD" ]; then
         echo "  set default password to \"ubuntu\""
@@ -79,6 +95,8 @@ user=root
 command=gosu '$USER' bash '$VNCRUN_PATH'
 [program:novnc]
 command=gosu '$USER' bash -c "websockify --web=/usr/lib/novnc 80 localhost:5901"
+[program:sshd]
+command=/usr/sbin/sshd -D
 EOF
 
 # colcon
@@ -86,6 +104,52 @@ BASHRC_PATH="$HOME/.bashrc"
 grep -F "source /opt/ros/$ROS_DISTRO/setup.bash" "$BASHRC_PATH" || echo "source /opt/ros/$ROS_DISTRO/setup.bash" >> "$BASHRC_PATH"
 grep -F "export ROS_AUTOMATIC_DISCOVERY_RANGE=" "$BASHRC_PATH" || echo "# export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST" >> "$BASHRC_PATH"
 chown "$USER:$USER" "$BASHRC_PATH"
+
+# Ensure .bashrc exists
+if [ ! -f "$HOME/.bashrc" ]; then
+    touch "$HOME/.bashrc"
+    chown "$USER:$USER" "$HOME/.bashrc"
+fi
+
+# 配置VSCodium扩展环境变量（用户级别）
+if [ -n "$USER" ] && [ "$USER" != "root" ]; then
+    echo "export VSCODE_EXTENSIONS=/usr/share/codium/extensions" >> "/home/$USER/.bashrc"
+    echo "export VSCODE_USER_DATA_DIR=/home/$USER/.vscode-oss" >> "/home/$USER/.bashrc"
+    # 确保扩展目录权限（最终保障）
+    sudo chown -R "$USER:$USER" /usr/share/codium/extensions
+    sudo chmod -R 777 /usr/share/codium/extensions
+fi
+# 配置中文输入法环境变量
+echo 'export XMODIFIERS=@im=ibus' >> "$BASHRC_PATH"
+echo 'export GTK_IM_MODULE=ibus' >> "$BASHRC_PATH"
+echo 'export QT_IM_MODULE=ibus' >> "$BASHRC_PATH"
+# 添加runclip别名
+echo "alias runclip='xclip -o -selection clipboard | bash'" >> "$BASHRC_PATH"
+# 配置autojump
+echo ". /usr/share/autojump/autojump.sh" >> "$BASHRC_PATH"
+
+# 启动IBus并配置拼音输入法
+cat << EOF >> "$VNCRUN_PATH"
+# 启动IBus输入法
+ibus-daemon -drx --xim
+# 等待IBus初始化
+sleep 2
+# 显式添加并激活输入法
+ibus list-engines | grep -q pinyin || ibus engine pinyin
+ibus list-engines | grep -q ibus-engines || ibus engine xkb:us::eng
+# 配置拼音为简体中文
+if [ "\$USER" = "root" ]; then
+  gsettings set org.freedesktop.ibus.pinyin.engine.pinyin simplification true
+  # 设置预加载输入法（英文+拼音）
+  gsettings set org.freedesktop.ibus.general preload-engines "['xkb:us::eng', 'pinyin']"
+  # 设置默认输入法切换快捷键
+  gsettings set org.freedesktop.ibus.general.hotkey triggers "['<Super>space']"
+else
+  sudo -u \$USER gsettings set org.freedesktop.ibus.pinyin.engine.pinyin simplification true
+  sudo -u \$USER gsettings set org.freedesktop.ibus.general preload-engines "['xkb:us::eng', 'pinyin']"
+  sudo -u \$USER gsettings set org.freedesktop.ibus.general.hotkey triggers "['<Super>space']"
+fi
+EOF
 
 # Fix rosdep permission
 mkdir -p "$HOME/.ros"
@@ -357,6 +421,21 @@ Exec=/usr/share/codium/codium --new-window %F
 Icon=vscodium
 EOF
 chown -R "$USER:$USER" "$HOME/Desktop"
+
+# 添加ibus启动快捷方式
+cat << EOF > "$HOME/Desktop/ibus-daemon.desktop"
+[Desktop Entry]
+Name=IBus中文输入法
+Comment=启动IBus输入法守护进程（包含英文和拼音输入法）
+Exec=bash -c "ibus-daemon -drx --xim && sleep 3 && ibus engine pinyin"
+Icon=ibus
+Terminal=false
+Type=Application
+Categories=Utility;InputMethod;
+Keywords=input;chinese;pinyin;english;
+EOF
+chmod +x "$HOME/Desktop/ibus-daemon.desktop"
+chown "$USER:$USER" "$HOME/Desktop/ibus-daemon.desktop"
 
 echo "============================================================================================"
 echo "Launched docker container."
