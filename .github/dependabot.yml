@@ -11,9 +11,12 @@ updates:
   - package-ecosystem: "docker"
     directories:
       - "/humble"
+      - "/humble-cli"
       - "/iron"
       - "/jazzy"
+      - "/jazzy-cli"
       - "/lyrical"
+      - "/lyrical-cli"
       - "/rolling"
     schedule:
       interval: "daily"
