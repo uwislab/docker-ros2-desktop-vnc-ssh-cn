@@ -93,7 +93,9 @@ ssh -p 6001 ubuntu@127.0.0.1
 - To let RViz2 on a student laptop see the topics of a container on another machine, see §4.1 of [开展教学的方法.md](./开展教学的方法.md):
   three discovery setups are compared there and all of them were measured, including the one Humble needs
   (`ROS_AUTOMATIC_DISCOVERY_RANGE=OFF` plus `ROS_STATIC_PEERS`) and the `ROS_SUPER_CLIENT=true` that
-  Fast DDS 3.x requires when you use a Discovery Server.
+  Fast DDS 3.x requires when you use a Discovery Server. That section also states the prerequisite: the container
+  needs an address that is reachable from the LAN (macvlan or `--network=host`), because DDS user data travels
+  directly between participants and a published SSH port does not carry it.
 
 ### Sizing `--memory`
 
