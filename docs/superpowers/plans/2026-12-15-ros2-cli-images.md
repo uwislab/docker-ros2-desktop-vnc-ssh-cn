@@ -33,7 +33,9 @@
 - **挂载遮蔽镜像内 `$HOME`**：挂卷会把镜像里预置的 `/home/ubuntu/.bashrc` 全部遮掉 —— ROS setup、`ccache` PATH、`zh_CN` 相关设置必须在**启动时**重写，不能只写在构建期 `$HOME` 里。
 - **主机密钥缺失**：镜像不预置 host key；缺失时 sshd 直接拒绝启动 —— 必须 `ssh-keygen -A` 兜底，否则容器立刻退出。
 - **apt 依赖漂移把 GUI 拽回来**：`nav2-bringup`/`navigation2` 元包会在 jazzy/lyrical 上拖入 `ros-gz-sim`（1094 个包）。任何"包名不存在就装元包"的修法都是错的 —— 只能逐个增删显式包名。
-- **非默认 `USER`**：`USER=alice` 启动时建号/sudoers/属主都要跟着走，且 `rosdep` 属主正确；`USER=root` 时跳过建号但 sshd 仍需可登录。
+- **非默认 `USER`**：`USER=alice` 启动时建号/sudoers/属主都要跟着走，且 `rosdep` 属主正确。
+  `USER=root` 的最终裁定是**直接退出**（原写「跳过建号但 sshd 仍可登录」已作废）：既然 `PermitRootLogin no`，
+  一个起着却谁也登不进去的容器比快速失败 + 明确报错更糟。README 与 `开展教学的方法.md` 都按「会退出」写。
 - **`latest` 归属**：`:latest` 只能属于桌面版；`deploy-<d>-cli.yml` 若误传 `latest: true` 会抢走桌面版的 `latest`。
 
 ---
