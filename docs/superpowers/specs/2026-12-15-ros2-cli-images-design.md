@@ -74,6 +74,7 @@
 | `move_group`（panda） | 未测成（见 §7），文献值 250–450 MB，**未验证** | — |
 | **`humble-cli` 成品镜像空闲**（tini + 一个空闲 sshd，`docker stats`） | **2.5 MiB**（`sshd` 自身 RSS 9 MB） | 0.00% |
 | **`humble-cli` 里 `ros2 run nav2_planner planner_server`** | **26 MB** | 空闲≈0（等 lifecycle 激活） |
+| `lyrical-cli` 里 `planner_server` 被 `lifecycle_manager` 激活后（costmap 循环运行） | **57 MB** | 未单独计时（costmap 在空转，等 `map` 坐标系） |
 
 结论：**装了包不跑 = 只占磁盘，零内存零 CPU**。`--memory` 应按「这节课同时跑什么」定，而不是按装了哪些包定。
 成品镜像空闲只有 2.5 MiB（`开展教学的方法.md` 的 250–400 MB/人 估算因此非常保守，20 人真正的心跳成本几乎全在

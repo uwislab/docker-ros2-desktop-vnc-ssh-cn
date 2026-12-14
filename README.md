@@ -120,6 +120,8 @@ What is installed: `ros-base`, the build toolchain (`build-essential`, `cmake`, 
 | Lyrical | `:lyrical-cli` | 26.04 |
 | Rolling | not published | Nav2, slam_toolbox and MoveIt do not ship Rolling binaries yet, so a `rolling-cli` image could not run the same stack as the other three; it will be added once they do. |
 
+课程侧的完整部署说明（学生本机 RViz2、Fast DDS Discovery Server、按学号分配端口与资源上限）见 [开展教学的方法.md](./开展教学的方法.md)。
+
 # The following is the description of the original project
 
 ROS 1 version: https://github.com/Tiryoh/docker-ros-desktop-vnc
