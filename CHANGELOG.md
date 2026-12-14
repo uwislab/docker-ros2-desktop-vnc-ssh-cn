@@ -1,3 +1,21 @@
+# [0.2.0](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/compare/v0.1.0...v0.2.0) (2026-12-14)
+
+
+### Bug Fixes
+
+* Work around missing ros-gz metapackage on Rolling ([#283](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/issues/283)) ([b952553](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/commit/b9525536979aaaaf1327f580e2303054278956d2))
+
+
+### Features
+
+* Add ROS 2 Kilted Kaiju support ([#225](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/issues/225)) ([238f9c9](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/commit/238f9c94279a19e438f16a7725675405076c7aab))
+* **ci:** Update Claude Code Review workflow ([#232](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/issues/232)) ([49800dc](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/commit/49800dc68336b5fcd0f584ad6f51c7bf679fd293))
+* **ci:** Use arm64 runner for testing ([#206](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/issues/206)) ([8fc8416](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/commit/8fc8416e8172ab6edc30d56e29501c2f65940cc0))
+* **ci:** Use ghcr.io page URL for build history ([#226](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/issues/226)) ([bf49a76](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/commit/bf49a761a1d18f84e2ef91e27df64416139e50b9))
+* Port SSH, Chinese input and VSCodium customizations to kilted and lyrical ([0c57d14](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/commit/0c57d14bceb500f6d7968ddd82fe48feff67d810))
+
+
+
 # [0.1.0](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/compare/v1.0.1...v0.1.0) (2025-07-18)
 
 
