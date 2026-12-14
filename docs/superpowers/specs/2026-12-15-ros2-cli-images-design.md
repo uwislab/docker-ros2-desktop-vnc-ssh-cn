@@ -68,9 +68,12 @@
 | Nav2 全栈（composition 单进程，costmap 循环运行，无传感器数据） | **97 MB** | **3.0% 单核** |
 | `sync_slam_toolbox_node` 空闲 | **34 MB** | ≈ 0 |
 | `move_group`（panda） | 未测成（见 §7），文献值 250–450 MB，**未验证** | — |
+| **`humble-cli` 成品镜像空闲**（tini + 一个空闲 sshd，`docker stats`） | **2.5 MiB**（`sshd` 自身 RSS 9 MB） | 0.00% |
+| **`humble-cli` 里 `ros2 run nav2_planner planner_server`** | **26 MB** | 空闲≈0（等 lifecycle 激活） |
 
 结论：**装了包不跑 = 只占磁盘，零内存零 CPU**。`--memory` 应按「这节课同时跑什么」定，而不是按装了哪些包定。
-`开展教学的方法.md` 里 250–400 MB/人、20 人 8–10 GB 的估算成立。
+成品镜像空闲只有 2.5 MiB（`开展教学的方法.md` 的 250–400 MB/人 估算因此非常保守，20 人真正的心跳成本几乎全在
+「同时在跑什么」上；该文档的预算值仍然安全，不必下调）。
 
 ## 4. 镜像内容
 
@@ -94,7 +97,8 @@
 
 - **SSH / 运行时**：`openssh-server` `tini` `sudo` `locales` `ca-certificates` `curl` `wget` `gnupg2` `lsb-release` `bash-completion` `tzdata` `vim` `nano` `git`
 - **编译链**：`build-essential` `cmake` `ccache` `python3-pip` `python3-argcomplete` `python3-colcon-common-extensions` `python3-rosdep` `python3-vcstool`
-- **DDS 运维**：`ros-<d>-fastdds`（提供 `fastdds` CLI，跑 Discovery Server 用；不自动启动）
+- **DDS 运维**：无需额外包——`ros-<d>-ros-base` 自带 Fast DDS CLI（`fastdds`、`fast-discovery-server`、`ros-discovery`），
+  Discovery Server 直接可用（不自动启动）。注：`ros-<d>-fastdds` 这个包名不存在（humble 上对应 `ros-<d>-fastrtps`），实测确认后不引入。
 - **Nav2 服务器**（显式清单，逐个存在性已在 jazzy/lyrical/humble 上核对）：
   `nav2-common` `nav2-core` `nav2-msgs` `nav2-util` `nav2-costmap-2d` `nav2-map-server` `nav2-amcl`
   `nav2-planner` `nav2-navfn-planner` `nav2-controller` `nav2-dwb-controller` `nav2-mppi-controller`
@@ -103,16 +107,18 @@
   （包名前缀统一 `ros-<d>-`。`amcl` 这个短名在三个发行版都不存在，必须用 `nav2-amcl`。）
 - **SLAM**：`ros-<d>-slam-toolbox`
 - **MoveIt 服务器端子集**：`moveit-core` `moveit-ros-planning` `moveit-ros-move-group` `moveit-ros-perception` `moveit-configs-utils` `moveit-msgs`
-- **机器人侧小工具**：`xacro` `joint-state-publisher` `twist-stamp`
+- **机器人侧小工具**：`xacro` `joint-state-publisher` `twist-stamper`（ROS 2 里包名是 `twist_stamper`，没有 `twist-stamp`）
 
 **明确不装（黑名单，写进 Dockerfile 注释）**：
 `ros-<d>-nav2-bringup`、`navigation2`（元包，内含 bringup）、`moveit2` 元包、`moveit-ros-visualization`、
 `moveit-visual-tools`、`moveit-setup-assistant`、`ros-<d>-rviz2`、`ros-gz*`、`nav2-loopback-sim`、
 `nav2-minimal-tb3-sim` / `tb4-sim`、`teleop-twist-keyboard` 之外的 GUI 遥操作包。
 
-不带 `nav2_bringup` 的后果与对策：镜像里没有官方 `bringup_launch.py` 与 `nav2_params.yaml`。
-对策是课程工作区自带一份最小 launch + 参数（不属本设计范围，镜像只在 README 里说明这一点）。
-`nav2_bringup` 的地图不通用，无 launch 也能用 `ros2 launch nav2_<node> <node>_launch.py` 逐节点起（已在实测中验证可跑起来）。
+不带 `nav2_bringup` 的后果与对策：镜像里既没有官方 `bringup_launch.py`，也没有 `nav2_params.yaml` 和地图；
+而且实测确认 `ros-<d>-nav2-planner` 之类的包**不带 launch 文件**（`share/nav2_planner/launch/` 不存在），
+只能 `ros2 run nav2_planner planner_server` + `ros2 run nav2_lifecycle_manager lifecycle_manager`（实测可起来，26 MB RSS，
+等待 lifecycle 激活）。因此**课程工作区必须自带一份 bringup launch + 参数文件**（不属本设计范围，
+README 里说明这一点）。
 
 ### 4.3 中文支持
 

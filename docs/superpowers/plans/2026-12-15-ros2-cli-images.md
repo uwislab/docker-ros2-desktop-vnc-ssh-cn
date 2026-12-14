@@ -99,9 +99,9 @@ Expected: FAIL —— 镜像不存在，`docker: No such image`。
 
 ```bash
 curl -s "https://hub.docker.com/v2/repositories/library/ubuntu/tags?page_size=100&name=jammy-" \
-  | grep -oE 'jammy-[0-9]{8}' | sort -u | tail -1
+  | python3 -c "import json,sys,re;d=json.load(sys.stdin);ts=[t['name'] for t in d['results'] if re.fullmatch(r'jammy-[0-9]{8}(\.[0-9]+)?',t['name'])];print(sorted(ts)[-1])"
 ```
-Expected: 输出形如 `jammy-20261205` 的最新日期；把该值写进 `FROM ubuntu:jammy-<该日期>`（后续任务同理，取当时最新值）。
+Expected: 输出形如 `jammy-20261114.1` 的**完整 tag 名**（可能带 `.N` 重推后缀，不能截断成纯日期）；把该值写进 `FROM ubuntu:<该 tag>`（后续任务同理，取当时最新值）。
 
 - [ ] **Step 3: 写 `humble-cli/Dockerfile`**
 
@@ -215,7 +215,7 @@ Expected: 首轮允许 FAIL（某些包名在 noble/resolute 上不同）；逐�
 - [ ] **Step 2: 取各自最新 Ubuntu 快照日期**
 
 ```bash
-for c in noble resolute; do curl -s "https://hub.docker.com/v2/repositories/library/ubuntu/tags?page_size=100&name=$c-" | grep -oE "$c-[0-9]{8}" | sort -u | tail -1; done
+for c in noble resolute; do curl -s "https://hub.docker.com/v2/repositories/library/ubuntu/tags?page_size=100&name=$c-" | python3 -c "import json,sys,re;d=json.load(sys.stdin);ts=[t['name'] for t in d['results'] if re.fullmatch(r'$c-[0-9]{8}(\.[0-9]+)?',t['name'])];print(sorted(ts)[-1])"; done
 ```
 Expected: 两个形如 `noble-20261205`、`resolute-20261129` 的值（jammy 用 Task 2 Step 2 的值）。
 
