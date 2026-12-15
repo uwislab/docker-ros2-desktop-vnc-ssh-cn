@@ -1,3 +1,12 @@
+# [0.3.0](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/compare/v0.2.0...v0.3.0) (2026-12-15)
+
+
+### Features
+
+* Add command-line ROS 2 teaching images ([#3](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/issues/3)) ([5ce6e7b](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/commit/5ce6e7b430afc197ca9bd417e040b03b3d425469))
+
+
+
 # [0.2.0](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/compare/v0.1.0...v0.2.0) (2026-12-14)
 
 
