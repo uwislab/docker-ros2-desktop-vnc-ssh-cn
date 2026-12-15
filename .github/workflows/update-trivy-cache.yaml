@@ -1,5 +1,9 @@
 # Note: This workflow only updates the cache. You should create a separate workflow for your actual Trivy scans.
-# In your scan workflow, set TRIVY_SKIP_DB_UPDATE=true and TRIVY_SKIP_JAVA_DB_UPDATE=true.
+# Setting TRIVY_SKIP_DB_UPDATE=true in a scan workflow is only safe when this cache is guaranteed to be warm:
+# trivy exits with "FATAL: --skip-db-update cannot be specified on the first run" on a cold cache, and a cold-cache
+# run stores no database, so the failure repeats forever. Scheduled workflows do not run in forks, so a fork always
+# has a cold cache; .github/actions/test/action.yml therefore lets trivy download the database itself and only uses
+# this cache to make that a delta update.
 name: Update Trivy Cache
 
 on:

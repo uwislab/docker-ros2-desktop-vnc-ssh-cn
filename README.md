@@ -61,6 +61,74 @@ Files inside the container will be lost when the container stops. To avoid data 
 
 **Note**: After each development session, ensure that code is committed to remote storage such as GitHub to prevent data loss when the container stops.
 
+## Command-line images (`<distro>-cli`)
+
+The `-cli` images run ROS 2 nodes only: no desktop environment, no VNC, no browser. They are meant for teaching deployments where the container hosts the nodes (Nav2, slam_toolbox, MoveIt) while every student views the result with RViz2 on their own machine and logs in over SSH. The desktop images (`:<distro>`) stay the default recommendation for everything else.
+
+| Distro | CI |
+| --- | --- |
+| Humble CLI | [![Humble CLI](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/actions/workflows/deploy-humble-cli.yml/badge.svg)](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/actions/workflows/deploy-humble-cli.yml) |
+| Jazzy CLI | [![Jazzy CLI](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/actions/workflows/deploy-jazzy-cli.yml/badge.svg)](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/actions/workflows/deploy-jazzy-cli.yml) |
+| Lyrical CLI | [![Lyrical CLI](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/actions/workflows/deploy-lyrical-cli.yml/badge.svg)](https://github.com/uwislab/docker-ros2-desktop-vnc-ssh-cn/actions/workflows/deploy-lyrical-cli.yml) |
+
+### Run one container per student
+
+```sh
+docker run -d --name s01 \
+  -p 127.0.0.1:6001:22 \
+  --memory=2g --cpus=2 \
+  -e PASSWORD=<this-student-password> \
+  -v ros2-home-s01:/home/ubuntu \
+  tiryoh/ros2-desktop-vnc:humble-cli
+
+ssh -p 6001 ubuntu@127.0.0.1
+```
+
+`PASSWORD` is the source of truth and is re-applied on every start, so pass it in the `docker run` command instead of running `passwd` inside the container: a password changed in the container is overwritten again by `docker restart`. Without `PASSWORD` the password stays `ubuntu` and the entrypoint logs a warning about it. For a class, give every student their own host port and their own volume — the teaching note below numbers them `6001`…`6020` — and publish on `127.0.0.1` as above instead of exposing port 22 on all interfaces.
+
+- `-v <volume>:/home/ubuntu` is what keeps the work of a student alive across container replacements. If you pass `USER=alice`, mount the volume at `/home/alice` instead; the entrypoint creates that user and its home directory.
+- `USER=root` is refused on purpose: the container exits immediately because root SSH login is disabled.
+- `:latest` belongs to the desktop images only. A command-line image must always be pulled with an explicit `<distro>-cli` tag.
+- There is no port `80` and no seccomp workaround to add; SSH is the only exposed service.
+- To let RViz2 on a student laptop see the topics of a container on another machine, see §4.1 of [开展教学的方法.md](./开展教学的方法.md):
+  three discovery setups are compared there and all of them were measured, including the one Humble needs
+  (`ROS_AUTOMATIC_DISCOVERY_RANGE=OFF` plus `ROS_STATIC_PEERS`) and the `ROS_SUPER_CLIENT=true` that
+  Fast DDS 3.x requires when you use a Discovery Server. That section also states the prerequisite: the container
+  needs an address that is reachable from the LAN (macvlan or `--network=host`), because DDS user data travels
+  directly between participants and a published SSH port does not carry it.
+
+### Sizing `--memory`
+
+| Lab activity | Suggestion |
+| --- | --- |
+| Editing code, DDS topics, rosbag recording | `--memory=1g --cpus=2` |
+| Nav2 servers + slam_toolbox at the same time | `--memory=2g --cpus=2` |
+| MoveIt (`move_group` plus controllers) | `--memory=3g --cpus=2` |
+
+Packages that are installed but not running cost disk only. Measured on `humble-cli`: an idle container reports 2.5 MiB in `docker stats`, `planner_server` 26 MB, a full Nav2 stack running in composition 97 MB at about 3 % of one core, and `sync_slam_toolbox_node` 34 MB while idle. Size `--memory` by what runs at the same time, not by what is installed. `1g` is the floor rather than the default because a `colcon build` of a mid-sized package peaks well above that in gcc.
+
+### Deliberately not installed
+
+| Not installed | Why | Where to run it instead |
+| --- | --- | --- |
+| `rviz2` and the other Qt/OGRE GUI packages | rendering belongs on the machine that shows the image | RViz2 installed on the student laptop |
+| Gazebo, `ros_gz`, `gz-*` simulation packages | same reason, and they are the heaviest dependency trees in the ROS 2 ecosystem | Gazebo on the student laptop, or a separate simulation container |
+| `nav2_bringup`, the `navigation2` metapackage, the `moveit2` metapackage | they pull the simulation and GUI stacks above; the servers are installed one by one instead | launch the servers directly, e.g. `ros2 run nav2_planner planner_server` |
+| The VNC/web desktop stack, Firefox, VSCodium | there is no display in this image | SSH with your own editor, or VS Code Remote-SSH |
+
+What is installed: `ros-base`, the build toolchain (`build-essential`, `cmake`, `colcon`, `rosdep`, `vcstool`, `ccache`), the Nav2 server packages (planner, controller, behaviours, smoother, bt navigator, costmap 2d, map server, AMCL, lifecycle manager, collision monitor), `slam_toolbox`, and the MoveIt server subset (`moveit_core`, `moveit_ros_planning`, `moveit_ros_move_group`, `moveit_ros_perception`, configs utils, msgs).
+
+### Distro availability
+
+| Distro | Tag | Ubuntu base |
+| --- | --- | --- |
+| Humble | `:humble-cli` | 22.04 |
+| Jazzy | `:jazzy-cli` | 24.04 |
+| Lyrical | `:lyrical-cli` | 26.04 |
+| Rolling | not published | Nav2, slam_toolbox and MoveIt do not ship Rolling binaries yet, so a `rolling-cli` image could not run the same stack as the other three; it will be added once they do. |
+
+课程侧的完整部署说明（学生本机 RViz2、Fast DDS Discovery Server、按学号分配端口与资源上限）见 [开展教学的方法.md](./开展教学的方法.md)。
+
 # The following is the description of the original project
 
 ROS 1 version: https://github.com/Tiryoh/docker-ros-desktop-vnc

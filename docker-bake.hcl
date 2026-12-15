@@ -75,3 +75,32 @@ target "rolling" {
   ]
   platforms = ["linux/amd64", "linux/arm64"]
 }
+
+# Command-line images (no desktop environment). Intentionally excluded from
+# the default group so that `docker buildx bake` keeps building desktop only.
+target "humble-cli" {
+  inherits = ["common"]
+  context = "humble-cli"
+  tags = [
+    "${REGISTRY_PREFIX}:humble-cli"
+  ]
+  platforms = ["linux/amd64", "linux/arm64"]
+}
+
+target "jazzy-cli" {
+  inherits = ["common"]
+  context = "jazzy-cli"
+  tags = [
+    "${REGISTRY_PREFIX}:jazzy-cli"
+  ]
+  platforms = ["linux/amd64", "linux/arm64"]
+}
+
+target "lyrical-cli" {
+  inherits = ["common"]
+  context = "lyrical-cli"
+  tags = [
+    "${REGISTRY_PREFIX}:lyrical-cli"
+  ]
+  platforms = ["linux/amd64", "linux/arm64"]
+}

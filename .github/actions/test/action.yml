@@ -104,9 +104,11 @@ runs:
         format: 'sarif'
         output: 'trivy-results.sarif'
         timeout: '20m'
-      env:
-        TRIVY_SKIP_DB_UPDATE: true
-        TRIVY_SKIP_JAVA_DB_UPDATE: true
+      # The vulnerability database is downloaded on every run. Skipping the update
+      # (TRIVY_SKIP_DB_UPDATE) relies on the action restoring it from the repository cache,
+      # but trivy exits with "FATAL: --skip-db-update cannot be specified on the first run"
+      # whenever the cache is cold, and a cold-cache run never stores a database, so a
+      # repository without a warm cache could never get a green test run.
 
     - name: Cleanup docker image cache
       env:
